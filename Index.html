@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS SAP 学習トラッカー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap');
+  :root {
+    --bg: #0a0e1a; --surface: #111827; --surface2: #1a2235;
+    --accent: #f59e0b; --blue: #3b82f6; --green: #10b981; --red: #ef4444;
+    --text: #e2e8f0; --muted: #64748b; --border: #1e2d47;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif; min-height: 100vh; padding-bottom: 80px; }
+  input, textarea, button, select { font-family: inherit; }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 680px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .header-label { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 2px; margin-bottom: 2px; }
+  .header-title { font-size: 16px; font-weight: 700; }
+  .header-hours { font-family: 'Space Mono', monospace; font-size: 22px; font-weight: 700; color: var(--accent); text-align: right; }
+  .header-hours span { font-size: 12px; color: var(--muted); }
+  .progress-bar-wrap { max-width: 680px; margin: 8px auto 0; background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width .4s; }
+  .tab-wrap { max-width: 680px; margin: 0 auto; width: 100%; }
+  .tabs-outer { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .tab-btn { flex: 1; padding: 12px 0; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 400; transition: all .2s; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+  .content { max-width: 680px; margin: 0 auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; }
+  .hidden { display: none; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .card-title { padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 700; color: #94a3b8; }
+  .card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  textarea, input[type="text"], input[type="number"] {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 9px 12px; font-size: 13px; outline: none; resize: vertical;
+  }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .btn { width: 100%; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all .2s; }
+  .btn-primary { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); color: var(--accent); }
+  .btn-primary:hover { background: rgba(245,158,11,.25); }
+  .btn-secondary { background: rgba(100,116,139,.15); border: 1px solid rgba(100,116,139,.3); color: #94a3b8; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { flex: 1; }
+  .tag { display: inline-block; border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
+  .tag-yellow { background: rgba(245,158,11,.15); color: var(--accent); border: 1px solid rgba(245,158,11,.3); }
+  .today-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .today-date { font-size: 22px; font-weight: 700; }
+  .today-date span { font-size: 13px; color: var(--muted); margin-left: 6px; }
+  .save-ok { font-size: 11px; color: var(--green); }
+  .log-item { background: var(--surface2); border-radius: 8px; padding: 10px 12px; border-left: 3px solid var(--accent); display: flex; align-items: flex-start; gap: 8px; }
+  .log-item-body { flex: 1; }
+  .log-hours { font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .log-content { font-size: 13px; }
+  .log-memo { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .log-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; flex-shrink: 0; }
+  .phase-block { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 4px; }
+  .phase-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .phase-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; font-family: 'Space Mono', monospace; }
+  .phase-info { flex: 1; }
+  .phase-info h3 { font-size: 14px; font-weight: 700; }
+  .phase-period { font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+  .phase-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .week-label { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .task-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface2); border-radius: 8px; margin-bottom: 6px; cursor: pointer; border-left: 3px solid var(--border); transition: all .2s; user-select: none; }
+  .task-item.checked { border-left-color: var(--accent); opacity: .7; }
+  .task-checkbox { width: 18px; height: 18px; border-radius: 4px; border: 2px solid #334155; background: transparent; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .2s; font-size: 11px; }
+  .task-item.checked .task-checkbox { background: var(--accent); border-color: var(--accent); color: #000; }
+  .task-text { font-size: 13px; }
+  .task-item.checked .task-text { text-decoration: line-through; color: var(--muted); }
+  .phase-progress { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .phase-progress-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .phase-progress-bar { flex: 1; background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .phase-progress-fill { height: 100%; border-radius: 4px; transition: width .4s; }
+  .phase-progress-pct { font-size: 11px; font-family: 'Space Mono', monospace; white-space: nowrap; }
+  .logs-filter { display: flex; gap: 8px; }
+  .filter-btn { flex: 1; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .2s; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); }
+  .filter-btn.active { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); color: var(--accent); }
+  .date-group { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  .date-group-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .date-group-date { font-weight: 700; font-family: 'Space Mono', monospace; font-size: 13px; }
+  .date-group-body { padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .empty-msg { text-align: center; color: var(--muted); padding: 40px; font-size: 13px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .stat-val { font-family: 'Space Mono', monospace; font-size: 24px; font-weight: 700; }
+  .stat-sub { font-size: 12px; color: var(--muted); }
+  .stat-bar { margin-top: 8px; background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .stat-bar-fill { height: 100%; border-radius: 4px; transition: width .4s; }
+  .mini-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .mini-stat { background: var(--surface2); border-radius: 8px; padding: 10px 12px; text-align: center; }
+  .mini-val { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; color: var(--accent); }
+  .mini-label { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 100px; margin-bottom: 8px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+  .bar-val { font-size: 9px; color: var(--accent); font-family: 'Space Mono', monospace; }
+  .bar-track { flex: 1; display: flex; align-items: flex-end; width: 100%; }
+  .bar-fill { width: 100%; border-radius: 4px 4px 0 0; transition: height .4s; }
+  .bar-labels { display: flex; gap: 6px; }
+  .bar-label { flex: 1; font-size: 8px; color: var(--muted); text-align: center; line-height: 1.3; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <div class="header-label">STUDY TRACKER</div>
+      <div class="header-title">AWS SAP 合格ロードマップ</div>
+    </div>
+    <div class="header-hours" id="totalHoursDisplay">0.0<span>/190h</span></div>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="totalProgressBar" style="width:0%"></div>
+  </div>
+</div>
+<div class="tabs-outer">
+  <div class="tab-wrap" style="display:flex;">
+    <button class="tab-btn active" onclick="switchTab('today')">今日</button>
+    <button class="tab-btn" onclick="switchTab('plan')">計画</button>
+    <button class="tab-btn" onclick="switchTab('logs')">記録</button>
+    <button class="tab-btn" onclick="switchTab('progress')">進捗</button>
+  </div>
+</div>
+<div id="tab-today" class="content">
+  <div class="today-header">
+    <div class="today-date" id="todayDateDisplay"></div>
+    <span class="tag tag-yellow" id="todayHoursTag">0.0h 学習済み</span>
+    <span class="save-ok hidden" id="saveOk">✓ 保存しました</span>
+  </div>
+  <div class="card">
+    <div class="card-title">今日やること</div>
+    <div class="card-body">
+      <textarea id="todayGoal" rows="3" placeholder="今日学習する内容・範囲を書いておく..."></textarea>
+      <div class="hint">※ 入力後、入力欄の外をクリック／タップで保存されます</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">学習記録を追加</div>
+    <div class="card-body">
+      <div id="addLogBtn">
+        <button class="btn btn-primary" onclick="showLogForm()">＋ 記録する</button>
+      </div>
+      <div id="logForm" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:10px;">
+          <div style="flex:0 0 90px;">
+            <div class="hint" style="margin-bottom:4px;">時間（h）</div>
+            <input type="number" id="logHours" min="0.5" max="12" step="0.5" placeholder="3.0">
+          </div>
+          <div style="flex:1;">
+            <div class="hint" style="margin-bottom:4px;">学習内容</div>
+            <input type="text" id="logContent" placeholder="例：参考書Chapter3読了、問題集20問">
+          </div>
+        </div>
+        <div>
+          <div class="hint" style="margin-bottom:4px;">メモ・気づき（任意）</div>
+          <textarea id="logMemo" rows="2" placeholder="理解できたこと、わからなかったことなど..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="addLog()">保存</button>
+          <button class="btn btn-secondary" onclick="hideLogForm()">キャンセル</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="todayLogsCard" style="display:none;">
+    <div class="card-title">今日の記録</div>
+    <div class="card-body" id="todayLogsList"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">今日のメモ</div>
+    <div class="card-body">
+      <textarea id="todayNote" rows="3" placeholder="感想・翌日への引き継ぎなど..."></textarea>
+      <div class="hint">※ 入力後、入力欄の外をクリック／タップで保存されます</div>
+    </div>
+  </div>
+</div>
+<div id="tab-plan" class="content hidden"></div>
+<div id="tab-logs" class="content hidden">
+  <div class="logs-filter">
+    <button class="filter-btn active" id="filterAll" onclick="setLogsFilter('all')">すべて</button>
+    <button class="filter-btn" id="filterToday" onclick="setLogsFilter('today')">今日</button>
+  </div>
+  <div id="logsListContainer"></div>
+</div>
+<div id="tab-progress" class="content hidden">
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-label">総学習時間</div>
+      <div class="stat-val" id="prog-hours" style="color:var(--accent)">0.0<span class="stat-sub">/190h</span></div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="prog-hours-bar" style="width:0%;background:var(--accent)"></div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">タスク完了</div>
+      <div class="stat-val" id="prog-tasks" style="color:var(--blue)">0<span class="stat-sub" id="prog-tasks-sub">/0項目</span></div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="prog-tasks-bar" style="width:0%;background:var(--blue)"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">フェーズ別進捗</div>
+    <div class="card-body" id="phaseProgressList"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">週別学習時間</div>
+    <div class="card-body">
+      <div class="bar-chart" id="weeklyBarChart"></div>
+      <div class="bar-labels" id="weeklyBarLabels"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">記録統計</div>
+    <div class="card-body">
+      <div class="mini-grid">
+        <div class="mini-stat"><div class="mini-val" id="stat-days">0日</div><div class="mini-label">記録日数</div></div>
+        <div class="mini-stat"><div class="mini-val" id="stat-avg">0h</div><div class="mini-label">平均/日</div></div>
+        <div class="mini-stat"><div class="mini-val" id="stat-streak">0日</div><div class="mini-label">最長連続</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const PHASES = [
+  { id:"phase1", title:"基礎固め・全体把握", period:"6/1〜6/21", color:"#f59e0b", numColor:"#000", targetHours:60,
+    weeks:[
+      { id:"w1", label:"Week 1", period:"6/1〜6/7", tasks:["参考書1周（前半）","AWS無料枠ハンズオン開始（VPC・EC2・IAM・S3）"] },
+      { id:"w2", label:"Week 2", period:"6/8〜6/14", tasks:["参考書1周（後半）","ハンズオン継続（Route53・CloudFront・RDS・Lambda）"] },
+      { id:"w3", label:"Week 3", period:"6/15〜6/21", tasks:["問題集1周目（Udemy）","弱点分野の洗い出し"] },
+    ]},
+  { id:"phase2", title:"実践演習・弱点克服", period:"6/22〜7/31", color:"#3b82f6", numColor:"#fff", targetHours:80,
+    weeks:[
+      { id:"w4", label:"Week 4〜5", period:"6/22〜7/5", tasks:["問題集2周目（間違い重点）","弱点分野を参考書で再インプット"] },
+      { id:"w5", label:"Week 6〜8", period:"7/6〜7/26（入社後）", tasks:["問題集3周目＋模擬試験初挑戦（目標70%以上）","実務で触るサービスを深掘り"] },
+    ]},
+  { id:"phase3", title:"仕上げ・本番受験", period:"8/1〜8/末", color:"#10b981", numColor:"#fff", targetHours:50,
+    weeks:[
+      { id:"w6", label:"Week 9〜10", period:"8/1〜8/14", tasks:["模擬試験を複数回（目標80%以上）","苦手サービスの最終確認"] },
+      { id:"w7", label:"Week 11〜12", period:"8/15〜8/末", tasks:["受験日を予約・確定","前日：軽い復習＆体調管理","本番受験🏆"] },
+    ]}
+];
+const TOTAL_TARGET = 190;
+const WEEKLY_RANGES = [
+  { label:"W1", start:"2025-06-01", end:"2025-06-07" },
+  { label:"W2", start:"2025-06-08", end:"2025-06-14" },
+  { label:"W3", start:"2025-06-15", end:"2025-06-21" },
+  { label:"W4", start:"2025-06-22", end:"2025-07-05" },
+  { label:"W5", start:"2025-07-06", end:"2025-07-26" },
+  { label:"W6", start:"2025-08-01", end:"2025-08-14" },
+  { label:"W7", start:"2025-08-15", end:"2025-08-31" },
+];
+function loadData(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+}
+function saveData(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+let logs      = loadData('sap_logs', []);
+let todayPlan = loadData('sap_todayPlan', { goal:'', note:'' });
+let checks    = loadData('sap_checks', {});
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) { const [,m,day]=d.split('-'); return `${m}/${day}`; }
+function sumHours(arr) { return arr.reduce((s,l)=>s+(parseFloat(l.hours)||0),0); }
+function showSaveOk() {
+  const el = document.getElementById('saveOk');
+  el.classList.remove('hidden');
+  setTimeout(()=>el.classList.add('hidden'), 1500);
+}
+let currentTab = 'today';
+function switchTab(name) {
+  ['today','plan','logs','progress'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('hidden', t!==name);
+    document.querySelectorAll('.tab-btn')[['today','plan','logs','progress'].indexOf(t)].classList.toggle('active', t===name);
+  });
+  currentTab = name;
+  if(name==='plan') renderPlan();
+  if(name==='logs') renderLogs();
+  if(name==='progress') renderProgress();
+}
+function updateHeader() {
+  const done = sumHours(logs);
+  document.getElementById('totalHoursDisplay').innerHTML = done.toFixed(1)+'<span>/190h</span>';
+  document.getElementById('totalProgressBar').style.width = Math.min(100, done/TOTAL_TARGET*100)+'%';
+}
+function initToday() {
+  const t = todayStr();
+  document.getElementById('todayDateDisplay').innerHTML = fmtDate(t)+'<span>今日</span>';
+  document.getElementById('todayGoal').value = todayPlan.goal || '';
+  document.getElementById('todayNote').value = todayPlan.note || '';
+  document.getElementById('todayGoal').addEventListener('blur', saveTodayPlan);
+  document.getElementById('todayNote').addEventListener('blur', saveTodayPlan);
+  renderTodayLogs();
+}
+function saveTodayPlan() {
+  todayPlan.goal = document.getElementById('todayGoal').value;
+  todayPlan.note = document.getElementById('todayNote').value;
+  saveData('sap_todayPlan', todayPlan);
+  showSaveOk();
+}
+function renderTodayLogs() {
+  const t = todayStr();
+  const todayLogs = logs.filter(l=>l.date===t);
+  document.getElementById('todayHoursTag').textContent = sumHours(todayLogs).toFixed(1)+'h 学習済み';
+  const card = document.getElementById('todayLogsCard');
+  const list = document.getElementById('todayLogsList');
+  if(todayLogs.length===0){ card.style.display='none'; return; }
+  card.style.display='';
+  list.innerHTML = todayLogs.map(l=>logItemHTML(l)).join('');
+}
+function showLogForm() {
+  document.getElementById('addLogBtn').classList.add('hidden');
+  const f = document.getElementById('logForm');
+  f.classList.remove('hidden'); f.style.display='flex';
+}
+function hideLogForm() {
+  document.getElementById('addLogBtn').classList.remove('hidden');
+  const f = document.getElementById('logForm');
+  f.classList.add('hidden'); f.style.display='none';
+  document.getElementById('logHours').value='';
+  document.getElementById('logContent').value='';
+  document.getElementById('logMemo').value='';
+}
+function addLog() {
+  const h = document.getElementById('logHours').value;
+  const c = document.getElementById('logContent').value.trim();
+  if(!h || !c) { alert('時間と学習内容を入力してください'); return; }
+  const entry = { id: Date.now(), date: todayStr(), hours: parseFloat(h), content: c, memo: document.getElementById('logMemo').value.trim() };
+  logs.unshift(entry);
+  saveData('sap_logs', logs);
+  hideLogForm();
+  renderTodayLogs();
+  updateHeader();
+  if(currentTab==='logs') renderLogs();
+  if(currentTab==='progress') renderProgress();
+}
+function deleteLog(id) {
+  if(!confirm('この記録を削除しますか？')) return;
+  logs = logs.filter(l=>l.id!==id);
+  saveData('sap_logs', logs);
+  renderTodayLogs();
+  updateHeader();
+  if(currentTab==='logs') renderLogs();
+  if(currentTab==='progress') renderProgress();
+}
+function logItemHTML(l) {
+  return `<div class="log-item">
+    <div class="log-item-body">
+      <div><span class="log-hours">${l.hours}h</span> <span class="log-content">${escHtml(l.content)}</span></div>
+      ${l.memo ? `<div class="log-memo">${escHtml(l.memo)}</div>` : ''}
+    </div>
+    <button class="log-del" onclick="deleteLog(${l.id})">×</button>
+  </div>`;
+}
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function renderPlan() {
+  const container = document.getElementById('tab-plan');
+  container.innerHTML = '';
+  PHASES.forEach((phase, pi) => {
+    const totalT = phase.weeks.reduce((s,w)=>s+w.tasks.length,0);
+    const doneT  = phase.weeks.reduce((s,w)=>s+w.tasks.filter((_,i)=>checks[`${w.id}-${i}`]).length,0);
+    const pct = totalT>0 ? Math.round(doneT/totalT*100) : 0;
+    const block = document.createElement('div');
+    block.className = 'phase-block';
+    let weeksHTML = '';
+    phase.weeks.forEach(week => {
+      let tasksHTML = week.tasks.map((task,i) => {
+        const key = `${week.id}-${i}`;
+        const checked = !!checks[key];
+        return `<div class="task-item${checked?' checked':''}" onclick="toggleTask('${week.id}',${i})">
+          <div class="task-checkbox">${checked?'✓':''}</div>
+          <div class="task-text">${escHtml(task)}</div>
+        </div>`;
+      }).join('');
+      weeksHTML += `<div>
+        <div class="week-label">${week.label}　${week.period}</div>
+        ${tasksHTML}
+      </div>`;
+    });
+    block.innerHTML = `
+      <div class="phase-header">
+        <div class="phase-num" style="background:${phase.color};color:${phase.numColor}">${pi+1}</div>
+        <div class="phase-info">
+          <h3>${phase.title}</h3>
+          <div class="phase-period">${phase.period} ／ 目標 ${phase.targetHours}h</div>
+        </div>
+        <span class="tag" style="background:${phase.color}22;color:${phase.color};border:1px solid ${phase.color}44">${doneT}/${totalT}</span>
+      </div>
+      <div class="phase-body">
+        ${weeksHTML}
+        <div class="phase-progress">
+          <div class="phase-progress-label">進捗</div>
+          <div class="phase-progress-bar"><div class="phase-progress-fill" style="width:${pct}%;background:${phase.color}"></div></div>
+          <div class="phase-progress-pct" style="color:${phase.color}">${pct}%</div>
+        </div>
+      </div>`;
+    container.appendChild(block);
+  });
+}
+function toggleTask(weekId, taskIdx) {
+  const key = `${weekId}-${taskIdx}`;
+  checks[key] = !checks[key];
+  saveData('sap_checks', checks);
+  renderPlan();
+  if(currentTab==='progress') renderProgress();
+}
+let logsFilter = 'all';
+function setLogsFilter(f) {
+  logsFilter = f;
+  document.getElementById('filterAll').classList.toggle('active', f==='all');
+  document.getElementById('filterToday').classList.toggle('active', f==='today');
+  renderLogs();
+}
+function renderLogs() {
+  const filtered = logsFilter==='today' ? logs.filter(l=>l.date===todayStr()) : logs;
+  const grouped = {};
+  filtered.forEach(l=>{ (grouped[l.date]=grouped[l.date]||[]).push(l); });
+  const dates = Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+  const container = document.getElementById('logsListContainer');
+  if(dates.length===0){ container.innerHTML='<div class="empty-msg">まだ記録がありません</div>'; return; }
+  container.innerHTML = dates.map(date=>`
+    <div class="date-group">
+      <div class="date-group-header">
+        <div class="date-group-date">${date}</div>
+        <span class="tag tag-yellow">${sumHours(grouped[date]).toFixed(1)}h</span>
+      </div>
+      <div class="date-group-body">${grouped[date].map(l=>logItemHTML(l)).join('')}</div>
+    </div>`).join('');
+}
+function renderProgress() {
+  const done = sumHours(logs);
+  const totalTasks = PHASES.reduce((s,p)=>s+p.weeks.reduce((ss,w)=>ss+w.tasks.length,0),0);
+  const doneTasks  = Object.values(checks).filter(Boolean).length;
+  document.getElementById('prog-hours').innerHTML = done.toFixed(1)+`<span class="stat-sub">/190h</span>`;
+  document.getElementById('prog-hours-bar').style.width = Math.min(100, done/TOTAL_TARGET*100)+'%';
+  document.getElementById('prog-tasks').innerHTML = doneTasks+`<span class="stat-sub" id="prog-tasks-sub">/${totalTasks}項目</span>`;
+  document.getElementById('prog-tasks-bar').style.width = totalTasks>0 ? Math.min(100,doneTasks/totalTasks*100)+'%' : '0%';
+  const phaseList = document.getElementById('phaseProgressList');
+  phaseList.innerHTML = PHASES.map(phase=>{
+    const pt = phase.weeks.reduce((s,w)=>s+w.tasks.length,0);
+    const pd = phase.weeks.reduce((s,w)=>s+w.tasks.filter((_,i)=>checks[`${w.id}-${i}`]).length,0);
+    const pp = pt>0 ? Math.round(pd/pt*100) : 0;
+    return `<div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+        <span style="font-weight:600;">${phase.title}</span>
+        <span style="color:${phase.color};font-family:'Space Mono',monospace;">${pd}/${pt} タスク</span>
+      </div>
+      <div style="background:var(--border);border-radius:4px;height:6px;overflow:hidden;">
+        <div style="width:${pp}%;height:100%;background:${phase.color};border-radius:4px;transition:width .4s;"></div>
+      </div>
+    </div>`;
+  }).join('');
+  const weekHours = WEEKLY_RANGES.map(w=>
+    logs.filter(l=>l.date>=w.start&&l.date<=w.end).reduce((s,l)=>s+(parseFloat(l.hours)||0),0)
+  );
+  const maxH = Math.max(...weekHours, 20);
+  document.getElementById('weeklyBarChart').innerHTML = weekHours.map((h,i)=>`
+    <div class="bar-col">
+      <div class="bar-val" style="visibility:${h>0?'visible':'hidden'}">${h.toFixed(0)}h</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="height:${h>0?Math.max(h/maxH*80,4):0}px;background:${h>0?'var(--accent)':'var(--border)'}"></div>
+      </div>
+    </div>`).join('');
+  document.getElementById('weeklyBarLabels').innerHTML = WEEKLY_RANGES.map(w=>`
+    <div class="bar-label">${w.label}</div>`).join('');
+  const uniqueDays = [...new Set(logs.map(l=>l.date))];
+  const avgH = uniqueDays.length>0 ? (done/uniqueDays.length).toFixed(1) : '0';
+  document.getElementById('stat-days').textContent  = uniqueDays.length+'日';
+  document.getElementById('stat-avg').textContent   = avgH+'h';
+  document.getElementById('stat-streak').textContent = calcStreak()+'日';
+}
+function calcStreak() {
+  const days = [...new Set(logs.map(l=>l.date))].sort();
+  if(!days.length) return 0;
+  let streak=1, max=1;
+  for(let i=1;i<days.length;i++){
+    const diff=(new Date(days[i])-new Date(days[i-1]))/86400000;
+    if(diff===1){streak++;max=Math.max(max,streak);}else streak=1;
+  }
+  return max;
+}
+updateHeader();
+initToday();
+</script>
+</body>
+</html>
